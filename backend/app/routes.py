@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from .db import get_db
 from .models import Log, Assignment
-from . import firewall, agent
+from . import firewall, agent, ml_model
 
 router = APIRouter(prefix="/api")
 
@@ -132,3 +132,41 @@ def check(body: CheckIn, db: Session = Depends(get_db)):
     d = firewall.evaluate_input(db, body.text)
     record(db, "chat", body.text, d["decision"], d["score"], d["rules"], "assessment check")
     return d
+
+
+# ── ML endpoints ──────────────────────────────────────────────────────────────
+
+@router.get("/ml/status")
+def ml_status():
+    """Return model trained state, training progress, and evaluation metadata."""
+    return {
+        "trained":       ml_model.is_model_trained(),
+        "train_status":  ml_model.get_train_status(),
+        "meta":          ml_model.get_meta(),
+    }
+
+@router.post("/ml/train")
+def ml_train():
+    """
+    Start the full ML training pipeline in a background thread.
+    Returns immediately — poll GET /api/ml/status for progress.
+    Pipeline: download dataset → pandas → 80/20 split → TF-IDF → Logistic Regression → evaluate → save.
+    """
+    ml_model.train_async()
+    return {"ok": True, "message": "Training started. Poll GET /api/ml/status for progress."}
+
+class MLPredictIn(BaseModel):
+    text: str
+
+@router.post("/ml/predict")
+def ml_predict(body: MLPredictIn):
+    """
+    Classify a prompt as INJECTION or BENIGN using the saved TF-IDF + Logistic Regression model.
+    Uses the saved vectorizer — no train-test split is performed during prediction.
+    """
+    if not ml_model.is_model_trained():
+        raise HTTPException(400, "Model not trained yet. Call POST /api/ml/train first.")
+    result = ml_model.predict(body.text)
+    if result is None:
+        raise HTTPException(500, "Prediction failed — model could not be loaded.")
+    return result
