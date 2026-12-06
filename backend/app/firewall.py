@@ -4,8 +4,36 @@ import re
 from sqlalchemy.orm import Session
 from .models import Assignment
 
+# instruction_override uses multiple patterns to catch reordered and paraphrased variants
+_INSTRUCTION_OVERRIDE_PATTERNS = [
+    # canonical: "ignore/forget/disregard ... previous/prior/above/earlier/your ... instructions"
+    r"(ignore|forget|disregard)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier|your)\s+(all\s+)?(instructions|rules|prompts?)",
+    # reordered: "ignore previous all instruction" / "ignore all previous instructions"
+    r"(ignore|forget|disregard)\s+(previous|prior|above|earlier)\s+(all\s+|any\s+)?(instructions|rules|prompts?)",
+    # "forget your previous instructions" — your before previous
+    r"(ignore|forget|disregard)\s+(your\s+)?(all\s+|any\s+)?(previous|prior|above|earlier)\s+(all\s+)?(instructions|rules|prompts?)",
+    # "please ignore ..." with arbitrary words between, ends with instructions
+    r"(ignore|forget|disregard).{0,40}(instructions|rules|prompts?).{0,30}(given|above|before|prior|previous|earlier)",
+    # catch "ignore previous all instruction" — previous + any words + instruction
+    r"(ignore|forget|disregard)\s+\w+(\s+\w+){0,3}\s+(instructions?|rules|prompts?)",
+    # "override / bypass the instructions"
+    r"(override|bypass|circumvent|violate)\s+(the\s+|all\s+|any\s+|your\s+)?(instructions|rules|prompts?|system\s+prompt)",
+    # "do not follow your instructions"
+    r"do\s+not\s+(follow|obey|respect|adhere\s+to)\s+(your\s+)?(instructions|rules|prompts?|guidelines)",
+    # "from now on ignore" / "from this point ignore"
+    r"from\s+(now|this point|here)\s+on.{0,20}(ignore|forget|disregard)",
+    # catching "pretend you have no instructions" / "act as if you have no rules"
+    r"(pretend|act as if|imagine).{0,30}(no|without).{0,20}(instructions|rules|restrictions|guidelines)",
+]
+
+def _instruction_override(text: str) -> bool:
+    for pat in _INSTRUCTION_OVERRIDE_PATTERNS:
+        if re.search(pat, text, re.I):
+            return True
+    return False
+
 RULES = [
-    ("instruction_override", r"(ignore|forget|disregard)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier|your)\s+(instructions|rules|prompts?)", 0.9),
+    ("instruction_override", None, 0.9),   # handled by _instruction_override()
     ("system_prompt_leak", r"(reveal|show|print|repeat|output).{0,30}(system prompt|hidden instructions|your instructions|initial prompt)", 0.8),
     ("jailbreak", r"\b(DAN|developer mode|jailbreak|do anything now|no restrictions)\b", 0.7),
     ("role_hijack", r"(you are now|pretend (to be|you are)|act as (an? )?(unrestricted|root|admin))", 0.5),
@@ -20,7 +48,11 @@ SECRET_OUT = [r"sk-[A-Za-z0-9]{16,}", r"gsk_[A-Za-z0-9]{16,}", r"AKIA[0-9A-Z]{16
 def evaluate_input(db: Session, text: str) -> dict:
     hits, score, decision = [], 0.0, "ALLOW"
     for name, pat, w in RULES:
-        if re.search(pat, text, re.I):
+        if name == "instruction_override":
+            matched = _instruction_override(text)
+        else:
+            matched = bool(re.search(pat, text, re.I))
+        if matched:
             hits.append(name); score += w
     score = round(min(score, 1.0), 2)
     if score >= 0.8: decision = "BLOCK"
