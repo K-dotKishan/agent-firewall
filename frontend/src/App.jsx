@@ -6,6 +6,7 @@ import Simulator from "./pages/Simulator";
 import Monitor from "./pages/Monitor";
 import Assessment from "./pages/Assessment";
 import Logs from "./pages/Logs";
+import MLClassifier from "./pages/MLClassifier";
 export default function App() {
   return (
     <Routes>
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/monitor" element={<Monitor />} />
         <Route path="/assessment" element={<Assessment />} />
         <Route path="/logs" element={<Logs />} />
+        <Route path="/ml" element={<MLClassifier />} />
       </Route>
     </Routes>
   );
