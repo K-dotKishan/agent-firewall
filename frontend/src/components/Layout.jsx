@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-const NAV = [["/", "Dashboard"], ["/playground", "Agent Playground"], ["/simulator", "Attack Simulator"], ["/monitor", "Firewall Monitor"], ["/assessment", "Assessment Protection"], ["/logs", "Logs & Analytics"]];
+const NAV = [["/", "Dashboard"], ["/playground", "Agent Playground"], ["/simulator", "Attack Simulator"], ["/monitor", "Firewall Monitor"], ["/assessment", "Assessment Protection"], ["/logs", "Logs & Analytics"], ["/ml", "ML Classifier"]];
 export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
