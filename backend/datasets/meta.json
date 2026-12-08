@@ -1,0 +1,23 @@
+{
+  "total": 15291,
+  "dropped": 0,
+  "benign": 8403,
+  "injection": 6888,
+  "train_size": 12232,
+  "test_size": 3059,
+  "accuracy": 0.9611,
+  "precision": 0.973,
+  "recall": 0.9398,
+  "f1": 0.9561,
+  "confusion_matrix": [
+    [
+      1645,
+      36
+    ],
+    [
+      83,
+      1295
+    ]
+  ],
+  "classification_report": "              precision    recall  f1-score   support\n\n      BENIGN       0.95      0.98      0.97      1681\n   INJECTION       0.97      0.94      0.96      1378\n\n    accuracy                           0.96      3059\n   macro avg       0.96      0.96      0.96      3059\nweighted avg       0.96      0.96      0.96      3059\n"
+}
